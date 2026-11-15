@@ -79,6 +79,10 @@ const apiPort = listenPort(process.env.SERVER_PORT, 3001);
 if (!apiPort.ok) {
   throw new Error(apiPort.reason.replace(/^PORT /, "SERVER_PORT "));
 }
+const appEnvironment = loadEnv("", path.resolve(__dirname, ".."), "");
+const appHost = appEnvironment.OPENBOT_APP_URL
+  ? new URL(appEnvironment.OPENBOT_APP_URL).hostname
+  : undefined;
 
 /**
  * Only this machine, unless the deployment names an address beyond it (`appListenHosts`).
@@ -126,6 +130,7 @@ const serving = {
   // Whoever is told the URL has no way to know which they were given.
   // Empty APP_PORT=/SERVER_PORT= is unset (compose / leftover .env), not NaN — same trap as Bot PORT.
   host: "::",
+  allowedHosts: appHost ? [appHost] : [],
   port: appPort.port,
   strictPort: true,
   proxy: {
@@ -222,7 +227,7 @@ export const routeBuildRollupOutputOptions = {
 
 export default defineConfig({
   plugins: [
-    thisMachineOnly(loadEnv("", path.resolve(__dirname, ".."), "")),
+    thisMachineOnly(appEnvironment),
     announceServerPort(apiPort.port),
     tanstackRouter({
       autoCodeSplitting: true,

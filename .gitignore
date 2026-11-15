@@ -60,3 +60,6 @@ extension/**/*.pem
 
 # The folder scripts/start.sh mounts into the server's container for a model sign-in file.
 .openbot/
+.copilotkit/local.json
+client_secret_1071358394902-8qk99sva2rpv2n9i3no043fl5f096qm8.apps.googleusercontent.com.json
+.copilotkit/project.json
