@@ -243,7 +243,7 @@ export type BotSettings = {
  * A missing `bots` entry throws rather than defaults. The file is in this repository; a Bot wired
  * to it without a row is a mistake made while editing it, made at development time, and the
  * developer should meet it at startup rather than wonder why every deployment answers on
- * gpt-5.5.
+ * gpt-6-luna.
  */
 export function botSettings(
   botId: string,

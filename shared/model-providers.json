@@ -5,7 +5,7 @@
       "label": "OpenAI",
       "key_variable": "OPENAI_API_KEY",
       "base_url_variable": "OPENAI_BASE_URL",
-      "default_model": "gpt-5.5"
+      "default_model": "gpt-6-luna"
     },
     "anthropic": {
       "label": "Anthropic",

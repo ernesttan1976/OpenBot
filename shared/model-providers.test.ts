@@ -39,7 +39,7 @@ describe("the provider registry", () => {
   });
 
   test("each provider has a model to run when none was configured", () => {
-    expect(MODEL_PROVIDERS.openai.defaultModel).toBe("gpt-5.5");
+    expect(MODEL_PROVIDERS.openai.defaultModel).toBe("gpt-6-luna");
     expect(MODEL_PROVIDERS.anthropic.defaultModel).toBe("claude-sonnet-5-5");
     expect(MODEL_PROVIDERS.google.defaultModel).toBe("gemini-2.5-flash");
   });
@@ -138,17 +138,17 @@ describe("whether a model key is required", () => {
  */
 describe("which model this Bot was told to use", () => {
   test("an unset or empty choice falls back to the provider's default", () => {
-    expect(configuredModel("openai", undefined)).toBe("gpt-5.5");
-    expect(configuredModel("openai", "")).toBe("gpt-5.5");
-    expect(configuredModel("openai", "   ")).toBe("gpt-5.5");
+    expect(configuredModel("openai", undefined)).toBe("gpt-6-luna");
+    expect(configuredModel("openai", "")).toBe("gpt-6-luna");
+    expect(configuredModel("openai", "   ")).toBe("gpt-6-luna");
     expect(configuredModel("anthropic", undefined)).toBe("claude-sonnet-5-5");
     expect(configuredModel("google", "")).toBe("gemini-2.5-flash");
   });
 
   /** An unknown provider has no default of its own; the Bot refuses it on its own a line later. */
   test("an unknown provider still has a model to be refused with", () => {
-    expect(defaultModelFor("mistral")).toBe("gpt-5.5");
-    expect(configuredModel("mistral", undefined)).toBe("gpt-5.5");
+    expect(defaultModelFor("mistral")).toBe("gpt-6-luna");
+    expect(configuredModel("mistral", undefined)).toBe("gpt-6-luna");
   });
 
   test("a padded name is the name", () => {
@@ -328,7 +328,7 @@ describe("what a Bot runs from the spec file", () => {
   test("an unknown provider stays unknown, with a model to be refused with", () => {
     expect(botSettings("agent-agno", { BOT_PROVIDER: " Mistral " })).toEqual({
       provider: "mistral",
-      model: "gpt-5.5",
+      model: "gpt-6-luna",
     });
   });
 
