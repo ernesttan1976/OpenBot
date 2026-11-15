@@ -80,9 +80,9 @@ if (!apiPort.ok) {
   throw new Error(apiPort.reason.replace(/^PORT /, "SERVER_PORT "));
 }
 const appEnvironment = loadEnv("", path.resolve(__dirname, ".."), "");
-const appHost = appEnvironment.OPENBOT_APP_URL
-  ? new URL(appEnvironment.OPENBOT_APP_URL).hostname
-  : undefined;
+const publicAppUrl =
+  appEnvironment.OPENBOT_APP_URL ?? appEnvironment.BETTER_AUTH_URL;
+const appHost = publicAppUrl ? new URL(publicAppUrl).hostname : undefined;
 
 /**
  * Only this machine, unless the deployment names an address beyond it (`appListenHosts`).
