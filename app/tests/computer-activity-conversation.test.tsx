@@ -951,6 +951,9 @@ test("reopening a conversation shows what was already done, once each, without c
   expect(
     await first.findByText("The disk is 21% full.", {}, { timeout: 5000 }),
   ).toBeTruthy();
+  expect(
+    await first.findByRole("button", { name: "Download disk.md" }),
+  ).toBeTruthy();
   await waitFor(() => expect(entries(first)).toHaveLength(2), {
     timeout: 3000,
   });

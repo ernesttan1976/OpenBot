@@ -3,6 +3,7 @@ import { SECRET_FIELD_BY_REF } from "@openbot/shared/computer-control";
 import { z } from "zod";
 import { ToolLine } from "@/components/channels/tool-line";
 import { ComputerView } from "@/components/computer/computer-view";
+import { DownloadFileButton } from "@/components/computer/download-file-button";
 import { HelpRequestCard } from "@/components/computer/help-request-card";
 import {
   commandStatus,
@@ -912,33 +913,42 @@ export function ComputerTools() {
     render: ({ args, result, status }) => {
       const outcome = outcomeOf(result);
       return (
-        <ActionLine
-          running={status !== "complete"}
-          // The words the approval card and Activity use for the same action.
-          label={args?.append === true ? "Added to a file" : "Saved a file"}
-          attempted={args?.append === true ? "Add to a file" : "Save a file"}
-          // Not "Saved a file, didn't work": nothing was saved, so the line says so.
-          failedLabel={
-            args?.append === true
-              ? "Didn't add to a file"
-              : "Didn't save a file"
-          }
-          // Show the path, never file contents.
-          detail={
-            outcome.refused === true
-              ? refusedDetail(
-                  typeof args?.path === "string" ? args.path : undefined,
-                  outcome,
-                )
-              : typeof args?.path === "string"
-                ? args.path
-                : undefined
-          }
-          refused={outcome.refused === true}
-          failed={didNotWork(outcome)}
-          notYet={stillStarting(outcome)}
-          byYou={byPerson(outcome)}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <ActionLine
+            running={status !== "complete"}
+            // The words the approval card and Activity use for the same action.
+            label={args?.append === true ? "Added to a file" : "Saved a file"}
+            attempted={args?.append === true ? "Add to a file" : "Save a file"}
+            // Not "Saved a file, didn't work": nothing was saved, so the line says so.
+            failedLabel={
+              args?.append === true
+                ? "Didn't add to a file"
+                : "Didn't save a file"
+            }
+            // Show the path, never file contents.
+            detail={
+              outcome.refused === true
+                ? refusedDetail(
+                    typeof args?.path === "string" ? args.path : undefined,
+                    outcome,
+                  )
+                : typeof args?.path === "string"
+                  ? args.path
+                  : undefined
+            }
+            refused={outcome.refused === true}
+            failed={didNotWork(outcome)}
+            notYet={stillStarting(outcome)}
+            byYou={byPerson(outcome)}
+          />
+          {status === "complete" &&
+          outcome.ok === true &&
+          args?.append !== true &&
+          typeof args?.path === "string" &&
+          typeof args?.contents === "string" ? (
+            <DownloadFileButton path={args.path} contents={args.contents} />
+          ) : null}
+        </div>
       );
     },
   });
