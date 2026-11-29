@@ -11,7 +11,13 @@ import {
 import { type ConversationSummary, ORGANIZATION_ID } from "../src/api";
 import { listConversations } from "../src/api/generated/conversations/conversations";
 import { getDeployment } from "../src/api/generated/organization-settings/organization-settings";
-import { authClient, serverUrl, signIn, signInEnterprise } from "../src/auth";
+import {
+  authClient,
+  providerName,
+  serverUrl,
+  signInEnterprise,
+  signInWith,
+} from "../src/auth";
 import { registerPush, unregisterPush } from "../src/notifications";
 import { useLoad } from "../src/use-load";
 export default function Home() {
@@ -19,6 +25,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showAdminSignIn, setShowAdminSignIn] = useState(false);
   const [pushRegistered, setPushRegistered] = useState(false);
   const [older, setOlder] = useState<ConversationSummary[]>([]);
   const [olderCursor, setOlderCursor] = useState<string | null | undefined>();
@@ -42,6 +49,20 @@ export default function Home() {
   const conversations = useLoad(loadConversations, Boolean(session));
   const nextCursor =
     olderCursor === undefined ? conversations.data?.nextCursor : olderCursor;
+  const providers = options.data?.authProviders ?? [];
+  const providerButtons = providers.map((provider) => (
+    <Button
+      key={provider}
+      disabled={busy}
+      title={`Continue with ${providerName(provider)}`}
+      onPress={() => {
+        void act(async () => {
+          await signInWith(provider);
+          router.replace("/");
+        });
+      }}
+    />
+  ));
   const allConversations = Array.from(
     new Map(
       [...(conversations.data?.conversations ?? []), ...older].map((item) => [
@@ -90,29 +111,42 @@ export default function Home() {
       )}
       {!session ? (
         <View style={{ gap: 12 }}>
-          <Text>
-            {isPending
-              ? "Checking your session…"
-              : "Continue with your organization account."}
-          </Text>
-          {options.data?.authProviders?.map((provider) => (
-            <Button
-              key={provider}
-              disabled={busy}
-              title={`Sign in with ${provider}`}
-              onPress={() => {
-                void act(async () => {
-                  await signIn(provider);
-                  router.replace("/");
-                });
-              }}
-            />
-          ))}
-          {options.data?.ssoConfigured && (
+          {isPending && <Text>Checking your session…</Text>}
+          {!isPending && options.pending && (
+            <Text>Loading sign-in options…</Text>
+          )}
+          {!isPending && options.data?.ssoRequired && (
+            <Text>
+              Your organization requires you to sign in with your company
+              account.
+            </Text>
+          )}
+          {!isPending && options.data?.ssoRequired && providers.length > 0 && (
+            <>
+              <Button
+                disabled={busy}
+                title={showAdminSignIn ? "Hide admin sign-in" : "Admin sign-in"}
+                onPress={() => setShowAdminSignIn((show) => !show)}
+              />
+              {showAdminSignIn && providerButtons}
+            </>
+          )}
+          {!isPending && !options.data?.ssoRequired && providerButtons}
+          {!isPending &&
+            options.data &&
+            providers.length === 0 &&
+            !options.data.ssoConfigured &&
+            !options.data.ssoRequired && (
+              <Text>
+                Sign-in isn’t set up yet. An admin has to set it up first.
+              </Text>
+            )}
+          {!isPending && options.data?.ssoConfigured && (
             <>
               <TextInput
                 accessibilityLabel="Work email"
-                placeholder="Work email"
+                autoComplete="email"
+                placeholder="you@company.com"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={email}
@@ -121,9 +155,9 @@ export default function Home() {
               />
               <Button
                 disabled={busy || !email}
-                title="Continue with organization"
+                title="Continue with your company account"
                 onPress={() => {
-                  void act(() => signInEnterprise(email));
+                  void act(() => signInEnterprise(email.trim()));
                 }}
               />
             </>
