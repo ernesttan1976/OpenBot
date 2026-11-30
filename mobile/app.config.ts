@@ -6,7 +6,7 @@ const config: ExpoConfig = {
   slug: "openbot",
   version: "0.0.1",
   scheme: "openbotmobile",
-  ios: { bundleIdentifier: "ai.openbot.mobile", supportsTablet: true },
+  ios: { bundleIdentifier: "ai.openbot.mobile.ernesttan1976.dev", supportsTablet: true },
   android: { package: "ai.openbot.mobile" },
   plugins: [
     "expo-router",

@@ -6,6 +6,24 @@
 x-openbot-scheduled-work: server
 
 services:
+  filesystem-mcp:
+    image: node:24-alpine
+    command:
+      - npx
+      - -y
+      - '@modelcontextprotocol/server-filesystem'
+      - --transport
+      - streamable-http
+      - /docs
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3001
+    volumes:
+      - /Volumes/MyCrucial/OpenBot/shared-docs:/docs
+    expose:
+      - "3001"
+    restart: unless-stopped
+
   postgres:
     image: pgvector/pgvector:pg17
     # Off the network the Bots are on, because a Bot's computer is on it and a Bot has a shell.
@@ -122,6 +140,9 @@ services:
       # The managed Bot by name, when the deployment has one. `:+` keeps an empty setting empty, which
       # is how a deployment without that Bot says so: the package drops its row while this is blank.
       MANAGED_AGENT_AG_UI_URL: ${MANAGED_AGENT_AG_UI_URL:+http://agent-langgraph-agui:4206/}
+      # This checkout runs the Python AG-UI harness, not the newer LangGraph TypeScript engine. Keep
+      # server-side Bots on the built-in agent unless an operator explicitly configures the TS engine.
+      OPENBOT_DEFAULT_BOT_ENGINE: ${OPENBOT_DEFAULT_BOT_ENGINE:-built-in}
       # These three have a container address only the deployment knows, so they take the shape
       # `OPENAI_CONTAINER_BASE_URL` already has on the Bots below: the container's own address when
       # one is given, and otherwise the deployment's, which for anything not on this machine is
