@@ -1,0 +1,21 @@
+model_list:
+  - model_name: ollama
+    litellm_params:
+      model: os.environ/OLLAMA_LITELLM_MODEL
+      api_base: os.environ/OLLAMA_BASE_URL
+      api_key: ollama
+  - model_name: gpt-6-luna
+    litellm_params:
+      model: openai/gpt-6-luna
+      api_key: os.environ/OPENAI_UPSTREAM_API_KEY
+  - model_name: gpt-5.5
+    litellm_params:
+      model: openai/gpt-5.5
+      api_key: os.environ/OPENAI_UPSTREAM_API_KEY
+  - model_name: gpt-4o-mini
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_key: os.environ/OPENAI_UPSTREAM_API_KEY
+
+general_settings:
+  master_key: os.environ/MODEL_ROUTER_API_KEY

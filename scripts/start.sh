@@ -342,6 +342,30 @@ if [ "$EDITION" = "personal" ]; then
 else
   SERVICES+=(agent-langgraph-agui)
 fi
+COMPOSE_PROFILES="$(setting COMPOSE_PROFILES "")"
+export COMPOSE_PROFILES
+MODEL_ROUTER_ENABLED=false
+case ",${COMPOSE_PROFILES//[[:space:]]/}," in
+  *,model-router,*)
+    SERVICES+=(model-router)
+    MODEL_ROUTER_ENABLED=true
+    ;;
+esac
+if [ "$MODEL_ROUTER_ENABLED" = true ]; then
+  MODEL_ROUTER_API_KEY="$(setting MODEL_ROUTER_API_KEY "")"
+  if [ -z "$MODEL_ROUTER_API_KEY" ]; then
+    red "  Set MODEL_ROUTER_API_KEY in .env before starting the model router."
+    exit 1
+  fi
+  if [ "$(setting OPENAI_API_KEY "")" != "$MODEL_ROUTER_API_KEY" ]; then
+    red "  Set OPENAI_API_KEY to the same key as MODEL_ROUTER_API_KEY."
+    exit 1
+  fi
+  if [ ! -f "$ROOT/model-router.env" ] || ! grep -qE '^OPENAI_UPSTREAM_API_KEY=.+$' "$ROOT/model-router.env"; then
+    red "  Set OPENAI_UPSTREAM_API_KEY in model-router.env before starting the model router."
+    exit 1
+  fi
+fi
 
 export SUPERVISOR_TOKEN COMPUTER_TOKEN
 export COMPUTER_PORT LANGGRAPH_PORT SUPERVISOR_PORT
@@ -357,6 +381,9 @@ export COMPUTER_PORT LANGGRAPH_PORT SUPERVISOR_PORT
 # the copies already on this machine are used.
 if [ "${IMAGE_PULL_POLICY:-missing}" != never ]; then
   PULL=(server)
+  if [ "$MODEL_ROUTER_ENABLED" = true ]; then
+    PULL+=(model-router)
+  fi
   if [ "$ONE_COMPUTER_EACH" = "true" ]; then
     PULL+=(supervisor)
   fi

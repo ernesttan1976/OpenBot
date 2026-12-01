@@ -195,6 +195,26 @@ test("a model whose maker has no mark vendored gets the app's plain model icon i
   expect(row.querySelector("svg.tabler-icon-cube")).not.toBeNull();
 });
 
+test("an Ollama alias from an OpenAI-compatible gateway can be selected", async () => {
+  const onChange = mock(() => {});
+  const view = render(
+    <ModelPicker
+      catalogue={{
+        ...catalogue,
+        source: "gateway",
+        models: [...catalogue.models, { id: "ollama", label: "ollama" }],
+      }}
+      onChange={onChange}
+      value={{ model: "gpt-5.5", effort: null }}
+    />,
+  );
+  const popup = await openStandalone(view, "Model: GPT-5.5, thinking: Medium");
+  const user = userEvent.setup({ document });
+  await user.click(within(popup).getByRole("option", { name: "ollama" }));
+
+  expect(onChange).toHaveBeenCalledWith({ model: "ollama", effort: null });
+});
+
 test("Google and xAI models carry their makers' marks in the list", async () => {
   const view = render(
     <ModelPicker

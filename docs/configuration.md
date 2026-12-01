@@ -99,6 +99,13 @@ at the LangGraph harness, `agent-langgraph-agui`, on a laptop.
 | `DEPLOYMENT_ID`      | the tenant package's id            | Names this deployment inside a shared Intelligence project, and prefixes the identity a Shared app's account is held under at the vendor. That identity is fixed when the app is made Shared, so changing this later does not move it. |
 | `OPENAI_API_KEY`     | unset                              | Default model key for built-in agents and the managed Bot.          |
 | `OPENAI_BASE_URL`    | unset                              | OpenAI-compatible endpoint that key is spent against. See below.    |
+| `OPENAI_CONTAINER_BASE_URL` | unset                       | OpenAI-compatible endpoint address as reached from OpenBot's containers. Use this when it differs from the host address. |
+| `OPENAI_UPSTREAM_API_KEY` | unset in `model-router.env`  | OpenAI key used by the optional LiteLLM model router. It is read by that service only. |
+| `MODEL_ROUTER_API_KEY` | unset                            | API key required by the optional LiteLLM router. Set `OPENAI_API_KEY` to the same value when OpenBot uses that router. |
+| `OLLAMA_BASE_URL`     | `http://192.168.50.195:11434/v1` | Ollama's OpenAI-compatible API address, read by the optional LiteLLM router. |
+| `OLLAMA_LITELLM_MODEL` | `custom_openai/qwen3.6:35b-a3b` | Ollama model ID with LiteLLM's `custom_openai/` prefix, which bridges Responses API calls to chat completions. Replace it with a model installed on your Ollama host. |
+| `COMPOSE_PROFILES`    | unset                              | Set to `model-router` to start the optional LiteLLM service in Docker Compose. |
+| `MODEL_ROUTER_IMAGE`  | `ghcr.io/berriai/litellm:main-latest` | LiteLLM image used by the optional model router. |
 | `COPILOTKIT_OPENAI_API` | unset                          | Which OpenAI API the built-in Bots call behind an `OPENAI_BASE_URL` that is not OpenAI or Azure: `responses` or `chat`. Unset, the model decides. See [OpenAI-compatible endpoints](#openai-compatible-endpoints). |
 | `ROUTER_MODEL`       | `claude-haiku-5-5` / `gpt-6-luna`  | Model that picks which Bot an untagged message from the home page goes to. It runs while the person waits, so it defaults to a light model on the deployment's provider and falls back to the Bots' model when that one is refused. Behind `OPENAI_BASE_URL` or `ANTHROPIC_BASE_URL` it defaults to the Bots' model, since the endpoint's catalogue is unknown. |
 | `BOT_PROVIDER`       | `openai`                           | Provider the managed Bot (`agent-langgraph-agui`) and the picked harness run on: `openai`, `anthropic`, or `google`. The other Python Bots read it too. The API server reads it for the built-in Bots as well: `anthropic`, `openai` or an empty value (read as `openai`) moves them off the tenant package's `model.yaml` provider, and `google` or an absent variable leaves them on it. |
@@ -122,6 +129,10 @@ at the LangGraph harness, `agent-langgraph-agui`, on a laptop.
 | `OPENBOT_ACCESSIBILITY_DISABLED` | unset | `true` or `1` stops naming OpenBot on the analytics the runtime already sends. |
 | `OPENBOT_PRODUCT_TELEMETRY` | unset (off; on for OpenBot Desktop) | `1` or `true` sends OpenBot's product usage events; `0` turns them off. `DO_NOT_TRACK` or `COPILOTKIT_TELEMETRY_DISABLED` set to `1` or `true` turns them off whatever this says. See [TELEMETRY.md](TELEMETRY.md). |
 | `OPENBOT_ALLOW_LOOPBACK_MCP` | unset                      | `1` lets an MCP server on this machine's loopback address (`http://127.0.0.1:<port>` or `[::1]`) be added by its address, for developing an MCP server against OpenBot and for the end-to-end tests. Leave it unset everywhere people use OpenBot: every other private, local or plain-http address stays refused either way. |
+| `OPENBOT_FILESYSTEM_ROOT` | `./shared-docs` | Host directory mounted read-only at `/docs` in the filesystem MCP container. The MCP server and its authenticated gateway share a dedicated Docker network, not Bot computers. |
+| `OPENBOT_FILESYSTEM_MCP_TOKEN` | unset | A 64-character hexadecimal token required by the filesystem MCP gateway. Set it to enable the `filesystem-mcp` Compose profile; enter the same token as the server key in Connections. Generate with `openssl rand -hex 32`. |
+| `OPENBOT_FILESYSTEM_MCP_BIND_IP` | `127.0.0.1` | Host address the filesystem MCP gateway binds to. Set the host's LAN IP only when the tunnel connector must reach it over the LAN. |
+| `OPENBOT_FILESYSTEM_MCP_PORT` | `3011` | Host port for the filesystem MCP gateway. Cloudflare Tunnel routes a public hostname to this address and port. |
 | `COMPOSIO_API_KEY`   | provisioned during desktop sign-in or local setup when no broker is configured | One project key for the whole deployment. Desktop sign-in saves a provisioned key in native protected storage and supplies it on Start/restart. A key in `.env` or the environment always wins and is never moved. `start.sh` / `bun run setup:composio` uses the existing CLI login; supplied keys and Arcade are preserved. Direct server/container launches still need the prepared key. See [Composio](plugins/composio.md). |
 | `COMPOSIO_<SLUG>_CLIENT_ID`, `COMPOSIO_<SLUG>_CLIENT_SECRET` | unset | This deployment's own OAuth client for one Composio app that connects with a server-to-server grant (`S2S_OAUTH2`), such as `COMPOSIO_SHOPIFY_CLIENT_ID`. Both or neither. Set, the app can be enabled and connected as one shared account; unset, it stays hidden. Read only when the app is enabled; see [rotating the client](#rotating-a-composio-apps-own-client). See [Composio](plugins/composio.md#the-56-that-are-not-offered). |
 | `OPENBOT_INSTALLATION_ID` | a fresh private UUID in `.env.openbot-installation-id` | Stable Composio provisioning identity, persisted before a request. Optional explicit UUID for first setup; later values must match the saved file. Retain it for retries and restarts, and generate a fresh identity for a new installation. It never falls back to `DEPLOYMENT_ID`. |
@@ -291,6 +302,46 @@ model:
 ```
 
 Most gateways publish a model list, which is the way to check a name before configuring it.
+
+### Ollama and OpenAI together through LiteLLM
+
+OpenBot uses one OpenAI-compatible endpoint for its built-in Bots and the web model picker. To use
+Ollama and OpenAI at the same time, run the optional LiteLLM service as a gateway. LiteLLM publishes
+the configured aliases through `/v1/models` and routes each request to the upstream model named in
+its config. The web model picker then offers `ollama` alongside `gpt-6-luna`, `gpt-5.5` and
+`gpt-4o-mini`.
+
+Set these values in `.env`:
+
+```sh
+COMPOSE_PROFILES=model-router
+MODEL_ROUTER_API_KEY=<a-random-router-key>
+OPENAI_API_KEY=<the-same-router-key>
+OPENAI_CONTAINER_BASE_URL=http://model-router:4000/v1
+OLLAMA_BASE_URL=http://192.168.50.195:11434/v1
+OLLAMA_LITELLM_MODEL=custom_openai/qwen3.6:35b-a3b
+BOT_MODEL=gpt-6-luna
+```
+
+Copy `model-router.env.example` to `model-router.env` and put your OpenAI key there:
+
+```sh
+OPENAI_UPSTREAM_API_KEY=<your-OpenAI-key>
+```
+
+OpenBot sends its model requests to LiteLLM using `OPENAI_API_KEY`. LiteLLM reads
+`OPENAI_UPSTREAM_API_KEY` from `model-router.env` only and sends the `ollama` alias to the configured
+Ollama model. Keep the router on the private Compose network; it publishes no host port. Start the
+stack normally after setting `COMPOSE_PROFILES`. In a team deployment, allow the model IDs in Admin,
+Providers before people can choose them.
+
+Keep the `custom_openai/` prefix for Ollama. The `openai/` prefix passes Responses API requests
+through unchanged; Ollama rejects `item_reference` items. `custom_openai/` makes LiteLLM translate
+Responses requests into Ollama's chat-completions API.
+
+The Ollama host must accept connections from Docker at `192.168.50.195:11434`, and the selected
+model must support tool calling for Bots that use tools. The default model is the one this Ollama
+host listed when the setup was checked; change `OLLAMA_LITELLM_MODEL` if you switch models.
 
 Two things are worth knowing before pointing a deployment at any gateway. Not every catalogue entry accepts tools, and a Bot without tool calling cannot drive its computer; the model list says which do. And a model that takes tools only through the Responses API (see the next paragraph) needs an endpoint that implements it, not only chat completions. `BOT_RESPONSES_API=true` is read only by the example Bots in `examples/langgraph-bot` and `examples/mastra-bot`, where it turns that API on for a model they do not recognize; the managed Bot and the built-in Bots do not read it.
 

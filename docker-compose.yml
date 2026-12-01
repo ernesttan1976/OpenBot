@@ -19,10 +19,55 @@ services:
       HOST: 0.0.0.0
       PORT: 3001
     volumes:
-      - /Volumes/MyCrucial/OpenBot/shared-docs:/docs
+      - ${OPENBOT_FILESYSTEM_ROOT:-./shared-docs}:/docs:ro
     expose:
       - "3001"
     restart: unless-stopped
+    # Only the token-checking gateway is attached to this network. Bot computers and harnesses stay on
+    # `default`, so they cannot bypass OpenBot's per-Bot grants and audit trail.
+    networks:
+      - mcp
+
+  # An authenticated entry point for the filesystem MCP server. Cloudflare Tunnel can route
+  # files.pathfindertech.work here; the MCP server itself remains private to this network.
+  filesystem-mcp-gateway:
+    profiles: ["filesystem-mcp"]
+    image: nginx:1.27-alpine
+    entrypoint: ["/bin/sh", "/usr/local/bin/filesystem-mcp-gateway-entrypoint.sh"]
+    environment:
+      OPENBOT_FILESYSTEM_MCP_TOKEN: ${OPENBOT_FILESYSTEM_MCP_TOKEN:-}
+    volumes:
+      - ./scripts/filesystem-mcp-gateway-entrypoint.sh:/usr/local/bin/filesystem-mcp-gateway-entrypoint.sh:ro
+      - ./docker/filesystem-mcp-gateway.conf.template:/etc/nginx/templates/filesystem-mcp.conf.template:ro
+    ports:
+      - "${OPENBOT_FILESYSTEM_MCP_BIND_IP:-127.0.0.1}:${OPENBOT_FILESYSTEM_MCP_PORT:-3011}:3002"
+    depends_on:
+      - filesystem-mcp
+    restart: unless-stopped
+    networks:
+      - mcp
+
+  # One OpenAI-compatible address that routes model aliases to Ollama or OpenAI. Opt in with
+  # COMPOSE_PROFILES=model-router; the proxy is reachable only by services on the Compose network.
+  model-router:
+    profiles: ["model-router"]
+    image: ${MODEL_ROUTER_IMAGE:-ghcr.io/berriai/litellm:main-latest}
+    pull_policy: ${IMAGE_PULL_POLICY:-missing}
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    env_file:
+      - path: ./model-router.env
+        required: false
+    environment:
+      MODEL_ROUTER_API_KEY: ${MODEL_ROUTER_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://192.168.50.195:11434/v1}
+      # custom_openai makes LiteLLM bridge Responses requests to chat completions. Ollama's
+      # OpenAI-compatible Responses endpoint does not accept item_reference input items.
+      OLLAMA_LITELLM_MODEL: ${OLLAMA_LITELLM_MODEL:-custom_openai/qwen3.6:35b-a3b}
+    volumes:
+      - ./docker/litellm-config.yaml:/app/config.yaml:ro
+    restart: unless-stopped
+    networks:
+      - model
 
   postgres:
     image: pgvector/pgvector:pg17
@@ -253,11 +298,13 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    # Both: `data` for the database, `default` for the Bots, the computers and the supervisor. This is
-    # the one service the note on `networks:` at the end of this file says may sit on both.
+    # `data` for the database, `default` for Bot communication, and `model` for the private model
+    # gateway. The filesystem MCP is reached through its public HTTPS address and authenticated
+    # loopback gateway.
     networks:
       - data
       - default
+      - model
 
   # DEFINED FOR THIS ONE RELEASE, AND STARTED BY NOTHING IN IT. An OpenBot Desktop app from the
   # release before reads a Compose file as current only when it defines `worker`, and starts the
@@ -555,6 +602,9 @@ services:
       # The provider writes by atomically replacing the file with a sibling temporary file, so the
       # mount has to be the containing directory rather than the file mount point.
       - ./.langchain:/root/.langchain
+    networks:
+      - default
+      - model
 
   # The managed Bot: the one the deployment runs for itself, registered the way a customer's own Bot
   # is, as an AG-UI endpoint in the registry (the tenant package names it by MANAGED_AGENT_AG_UI_URL).
@@ -603,6 +653,9 @@ services:
       AGENT_TOOL_TOKEN: ${AGENT_TOOL_TOKEN:-}
     extra_hosts:
       - "host.docker.internal:${OPENBOT_HOST_GATEWAY:-host-gateway}"
+    networks:
+      - default
+      - model
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4206/health')"]
       interval: 10s
@@ -612,8 +665,15 @@ services:
 networks:
   # The database and the services that reach it by name. Nothing a Bot can reach is on it.
   #
-  # `server` is on both this and `default`, which is the one place the two are meant to meet.
+  # `server` is the one service on both `data` and `default`. MCP and model services use their own
+  # networks so Bot computers cannot call them directly.
   data:
+  # The filesystem MCP server and its authenticated gateway. Only the gateway publishes a port, and
+  # only on host loopback for the deployment's HTTPS reverse proxy to reach.
+  mcp:
+  # Model traffic only. Bot computers stay off this network and cannot use the OpenAI key held by
+  # the gateway to spend against its upstream providers.
+  model:
   # Everything else, which is where `default` already put it. Named here only so that adding a
   # service without a `networks:` key keeps landing beside the Bots rather than beside the database.
   default:

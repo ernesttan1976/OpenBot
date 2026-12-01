@@ -49,6 +49,8 @@ type Run = {
   pinnedTag?: string;
   /** The checkout's docker-compose.yml. This checkout's own unless a test gives another. */
   composeFile?: string;
+  /** Secrets for the model-router service, which is deliberately separate from `.env`. */
+  modelRouterEnv?: Record<string, string>;
 };
 
 async function runStart({
@@ -62,6 +64,7 @@ async function runStart({
   cli,
   pinnedTag = "sha-pinned-for-the-test",
   composeFile,
+  modelRouterEnv,
 }: Run = {}) {
   const root =
     await Bun.$`mktemp -d ${tmpdir()}/openbot-start-guard-XXXXXX`.text();
@@ -99,6 +102,13 @@ async function runStart({
     ...Object.entries(settings).map(([key, value]) => `${key}=${value}`),
   );
   await writeFile(join(directory, ".env"), `${environment.join("\n")}\n`);
+  if (modelRouterEnv)
+    await writeFile(
+      join(directory, "model-router.env"),
+      `${Object.entries(modelRouterEnv)
+        .map(([key, value]) => `${key}=${value}`)
+        .join("\n")}\n`,
+    );
   await writeFile(
     join(scripts, "start.sh"),
     await readFile("scripts/start.sh"),
@@ -787,6 +797,42 @@ describe("start.sh one computer each", () => {
     }
     // Two whole starts, one after the other.
   }, 20_000);
+
+  test("starts and pulls the model router when its Compose profile is enabled", async () => {
+    const result = await runStart({
+      settings: {
+        COMPOSE_PROFILES: "filesystem-mcp, model-router",
+        MODEL_ROUTER_API_KEY: "sk-router-test",
+        OPENAI_API_KEY: "sk-router-test",
+      },
+      modelRouterEnv: { OPENAI_UPSTREAM_API_KEY: "sk-openai-test" },
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.dockerLog).toContain(
+      "compose up -d --build postgres supervisor agent-computer agent-langgraph-agui model-router",
+    );
+    expect(result.dockerLog).toContain(
+      "compose pull --quiet server model-router",
+    );
+  });
+
+  test("refuses to start the router without its separate OpenAI key", async () => {
+    const result = await runStart({
+      settings: {
+        COMPOSE_PROFILES: "model-router",
+        MODEL_ROUTER_API_KEY: "sk-router-test",
+        OPENAI_API_KEY: "sk-router-test",
+      },
+      modelRouterEnv: {},
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain(
+      "Set OPENAI_UPSTREAM_API_KEY in model-router.env",
+    );
+    expect(result.dockerLog).not.toContain("compose up -d --build");
+  });
 });
 
 describe("start.sh Learning container check", () => {

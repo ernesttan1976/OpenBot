@@ -44,6 +44,7 @@ function composeServices() {
                 source: string;
                 target: string;
                 bind?: { create_host_path?: boolean };
+                read_only?: boolean;
               }
           >;
         }
@@ -214,6 +215,7 @@ function runComposeConfig(
   env: Record<string, string>,
   desktop = false,
   userOverride?: string,
+  extraProfiles: string[] = [],
 ) {
   const output = execFileSync(
     "docker",
@@ -239,6 +241,7 @@ function runComposeConfig(
       "harness",
       "--profile",
       "openbot",
+      ...extraProfiles.flatMap((profile) => ["--profile", profile]),
       "config",
       "--format",
       "json",
@@ -264,7 +267,20 @@ function runComposeConfig(
         healthcheck?: { disable?: boolean; test?: string[] };
         environment: Record<string, string>;
         extra_hosts?: string[];
-        volumes?: Array<{ type: string; source: string; target: string }>;
+        networks?: Record<string, unknown>;
+        profiles?: string[];
+        ports?: Array<{
+          host_ip?: string;
+          published?: string;
+          target: number;
+          protocol?: string;
+        }>;
+        volumes?: Array<{
+          type: string;
+          source: string;
+          target: string;
+          read_only?: boolean;
+        }>;
       }
     >;
   };
@@ -1167,10 +1183,150 @@ test("gives the server the supervisor unless the deployment empties it", () => {
   expect(none?.AGENT_COMPUTER_URL).toBe("http://agent-computer:4100");
 });
 
-test("puts the server beside the database and the Bots, and nothing a Bot can reach beside the database", () => {
+test("isolates filesystem MCP from Bot computers behind an authenticated loopback gateway", () => {
+  const services = runComposeConfig(
+    {
+      OPENBOT_FILESYSTEM_ROOT: "/srv/openbot-docs",
+      OPENBOT_FILESYSTEM_MCP_TOKEN: "a".repeat(64),
+      OPENBOT_FILESYSTEM_MCP_BIND_IP: "192.168.50.29",
+      OPENBOT_FILESYSTEM_MCP_PORT: "3012",
+    },
+    false,
+    undefined,
+    ["filesystem-mcp"],
+  ).services;
+
+  const networkNames = (service?: { networks?: Record<string, unknown> }) =>
+    Object.keys(service?.networks ?? {});
+  expect(networkNames(services["filesystem-mcp"])).toEqual(["mcp"]);
+  expect(services["filesystem-mcp"]?.volumes).toContainEqual({
+    type: "bind",
+    source: "/srv/openbot-docs",
+    target: "/docs",
+    read_only: true,
+    bind: {},
+  });
+  expect(networkNames(services["filesystem-mcp-gateway"])).toEqual(["mcp"]);
+  expect(services["filesystem-mcp-gateway"]?.profiles).toEqual([
+    "filesystem-mcp",
+  ]);
+  expect(services["filesystem-mcp-gateway"]?.environment).toEqual({
+    OPENBOT_FILESYSTEM_MCP_TOKEN: "a".repeat(64),
+  });
+  expect(services["filesystem-mcp-gateway"]?.ports).toEqual([
+    {
+      host_ip: "192.168.50.29",
+      mode: "ingress",
+      published: "3012",
+      target: 3002,
+      protocol: "tcp",
+    },
+  ]);
+  expect(networkNames(services.server)).not.toContain("mcp");
+  expect(networkNames(services["agent-computer"])).not.toContain("mcp");
+  expect(networkNames(services.supervisor)).not.toContain("mcp");
+  expect(networkNames(services["agent-harness"])).not.toContain("mcp");
+  expect(networkNames(services["agent-langgraph-agui"])).not.toContain("mcp");
+});
+
+test("the optional model router exposes Ollama and OpenAI aliases to OpenBot containers", () => {
+  const declaredRouter = composeServices()["model-router"];
+  expect(declaredRouter.profiles).toEqual(["model-router"]);
+  expect(declaredRouter.env_file).toEqual([
+    { path: "./model-router.env", required: false },
+  ]);
+  expect(declaredRouter.environment).not.toHaveProperty(
+    "OPENAI_UPSTREAM_API_KEY",
+  );
+
+  const ordinary = runComposeConfig({}).services;
+  expect(ordinary["model-router"]).toBeUndefined();
+
+  const services = runComposeConfig(
+    {
+      MODEL_ROUTER_API_KEY: "sk-router-test",
+      OPENAI_UPSTREAM_API_KEY: "sk-openai-upstream-test",
+      OPENAI_API_KEY: "sk-router-test",
+      OPENAI_CONTAINER_BASE_URL: "http://model-router:4000/v1",
+      OLLAMA_BASE_URL: "http://192.168.50.195:11434/v1",
+      OLLAMA_LITELLM_MODEL: "custom_openai/qwen3.6:35b-a3b",
+    },
+    false,
+    undefined,
+    ["model-router"],
+  ).services;
+
+  expect(services["model-router"]).toMatchObject({
+    profiles: ["model-router"],
+    environment: {
+      MODEL_ROUTER_API_KEY: "sk-router-test",
+      OLLAMA_BASE_URL: "http://192.168.50.195:11434/v1",
+      OLLAMA_LITELLM_MODEL: "custom_openai/qwen3.6:35b-a3b",
+    },
+  });
+  expect(Object.keys(services["model-router"].networks ?? {})).toEqual([
+    "model",
+  ]);
+  expect(services["model-router"].ports).toBeUndefined();
+  expect(services["model-router"].volumes).toContainEqual(
+    expect.objectContaining({
+      source: join(import.meta.dir, "..", "docker", "litellm-config.yaml"),
+      target: "/app/config.yaml",
+      read_only: true,
+    }),
+  );
+
+  for (const service of ["server", "agent-harness", "agent-langgraph-agui"]) {
+    expect(services[service].environment).toMatchObject({
+      OPENAI_API_KEY: "sk-router-test",
+      OPENAI_BASE_URL: "http://model-router:4000/v1",
+    });
+    expect(Object.keys(services[service].networks ?? {})).toContain("model");
+  }
+  for (const service of ["agent-computer", "supervisor"])
+    expect(Object.keys(services[service].networks ?? {})).not.toContain(
+      "model",
+    );
+});
+
+test("LiteLLM model aliases preserve the OpenBot default and include Ollama", () => {
+  const config = parse(
+    readFileSync(
+      join(import.meta.dir, "..", "docker", "litellm-config.yaml"),
+      "utf8",
+    ),
+  ) as {
+    model_list: Array<{
+      model_name: string;
+      litellm_params: Record<string, string>;
+    }>;
+    general_settings: Record<string, string>;
+  };
+
+  expect(config.model_list.map((model) => model.model_name)).toEqual([
+    "ollama",
+    "gpt-6-luna",
+    "gpt-5.5",
+    "gpt-4o-mini",
+  ]);
+  expect(config.model_list[0].litellm_params).toMatchObject({
+    model: "os.environ/OLLAMA_LITELLM_MODEL",
+    api_base: "os.environ/OLLAMA_BASE_URL",
+    api_key: "ollama",
+  });
+  expect(config.model_list[1].litellm_params).toMatchObject({
+    model: "openai/gpt-6-luna",
+    api_key: "os.environ/OPENAI_UPSTREAM_API_KEY",
+  });
+  expect(config.general_settings).toEqual({
+    master_key: "os.environ/MODEL_ROUTER_API_KEY",
+  });
+});
+
+test("puts the server beside the database and the Bots, not beside the filesystem MCP server", () => {
   const services = composeServices();
 
-  expect(services.server.networks).toEqual(["data", "default"]);
+  expect(services.server.networks).toEqual(["data", "default", "model"]);
   const besideTheDatabase = Object.entries(services)
     .filter(([, service]) => service.networks?.includes("data"))
     .map(([name]) => name);

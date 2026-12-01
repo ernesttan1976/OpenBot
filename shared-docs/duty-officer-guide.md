@@ -61,3 +61,25 @@ Use the following selective points for the Staff Parade briefing:
 - Duty personnel leave the camp premises or duty posts only after a proper relieve-in-place or HOTO has been conducted.
 
 The slide describes these as selective, non-exhaustive briefing points. The CDO may add pointers concerning security, safety, and well-being.
+
+
+
+Gentle Reminders and Advisories
+A. Security Accountability and Handover (HOTO) Protocols
+
+Weapon Accountability: Incoming CDOs must physically account for 16 weapons, 80 rounds of ammunition, 18 TRPs, and all listed CE equipment in the Ops Room — recorded on the e-CDO reporting form.
+Duty Swaps / Absence: Strongly discouraged. Any CDO leaving camp during duty needs approval from the KIN Commander / Dy KIN Commander and must inform the Head of Ops and Security.
+Digital Reporting: Use the designated QR code (Singpass required) for all HOTO and e-reporting.
+Location Security Checks: Accompany patrollers on a scheduled prowling cycle. Mandatory additional checks for weapons/ammunition after 2359 hrs are at PH's Ops Room, DTTB, and Level 1 — the schedule is pinned in the Ops Room.
+B. Operational Duties and Conduct
+
+Parades: Staff parade at 2200 hrs (SAF No. 3 or No. 4 uniform). Security trooper parade at ~2000 hrs during shift changes / HOTO / OJT.
+Deployment: Forward-deployed in the Guard Room (CDO rest room). Limit duty location to Guardroom, Ops Room, or Office unless told otherwise. Return used bedding items to the receptacle outside the CDO rest room after your shift.
+Communication: Remain contactable at all times via mobile, walkie-talkie, or office landline.
+First-Time Duty: A briefing will be arranged before you start.
+C. Logistics and Rations
+Meal claims via PCS have ceased. All meals must be consumed within: Breakfast 0500–0730 hrs | Lunch 1100–1330 hrs | Dinner & Night Snack 1700–1930 hrs. Rations are in the pantry adjacent to the Ops Room.
+
+D. Special Ops (e.g. Ops Safe Haven) will be separately informed and briefed.
+
+For any questions or clarifications on these points, contact the sender directly.

@@ -1,0 +1,28 @@
+map $http_authorization $filesystem_mcp_authorized {
+  default 0;
+  ~^Bearer\ ${OPENBOT_FILESYSTEM_MCP_TOKEN}$ 1;
+}
+
+server {
+  listen 3002;
+  resolver 127.0.0.11 ipv6=off valid=30s;
+
+  location = /mcp {
+    if ($filesystem_mcp_authorized = 0) {
+      return 401;
+    }
+
+    set $filesystem_mcp_upstream filesystem-mcp:3001;
+    proxy_pass http://$filesystem_mcp_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Authorization "";
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 1h;
+  }
+
+  location / {
+    return 404;
+  }
+}
