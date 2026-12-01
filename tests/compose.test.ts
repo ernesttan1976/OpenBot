@@ -1199,13 +1199,15 @@ test("isolates filesystem MCP from Bot computers behind an authenticated loopbac
   const networkNames = (service?: { networks?: Record<string, unknown> }) =>
     Object.keys(service?.networks ?? {});
   expect(networkNames(services["filesystem-mcp"])).toEqual(["mcp"]);
-  expect(services["filesystem-mcp"]?.volumes).toContainEqual({
+  const filesystemMount = services["filesystem-mcp"]?.volumes.find(
+    (volume: { target?: string }) => volume.target === "/docs",
+  );
+  expect(filesystemMount).toMatchObject({
     type: "bind",
     source: "/srv/openbot-docs",
     target: "/docs",
-    read_only: true,
-    bind: {},
   });
+  expect(filesystemMount?.read_only).not.toBe(true);
   expect(networkNames(services["filesystem-mcp-gateway"])).toEqual(["mcp"]);
   expect(services["filesystem-mcp-gateway"]?.profiles).toEqual([
     "filesystem-mcp",

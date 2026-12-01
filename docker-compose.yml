@@ -19,7 +19,7 @@ services:
       HOST: 0.0.0.0
       PORT: 3001
     volumes:
-      - ${OPENBOT_FILESYSTEM_ROOT:-./shared-docs}:/docs:ro
+      - ${OPENBOT_FILESYSTEM_ROOT:-./shared-docs}:/docs:rw
     expose:
       - "3001"
     restart: unless-stopped

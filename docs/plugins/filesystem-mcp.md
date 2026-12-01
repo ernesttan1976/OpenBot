@@ -1,7 +1,7 @@
-# Give a Bot read access to files on the OpenBot host
+# Give a Bot access to files on the OpenBot host
 
-The Compose stack includes a filesystem MCP server. It can read one directory from the machine
-running OpenBot. The folder is mounted read-only, and the MCP containers are on a separate Docker
+The Compose stack includes a filesystem MCP server. It can read and write one directory on the machine
+running OpenBot. The folder is mounted read-write, and the MCP containers are on a separate Docker
 network so Bot computers cannot call them directly.
 
 ## Start the file server
@@ -24,7 +24,7 @@ docker compose --profile filesystem-mcp up -d filesystem-mcp filesystem-mcp-gate
 
 The gateway listens on `127.0.0.1:3011` only. It requires the token in an `Authorization: Bearer`
 header and forwards only `/mcp` to the filesystem server. The filesystem server sees the selected
-host folder as `/docs`, read-only.
+host folder as `/docs`, read-write.
 
 ## Route it through Cloudflare Tunnel
 
@@ -48,8 +48,8 @@ then forwards the request to the private filesystem server.
 2. Enter a name such as **Host files**, and use
    `https://files.pathfindertech.work/mcp` as the server address.
 3. Enter the same `OPENBOT_FILESYSTEM_MCP_TOKEN` as the key, then add the server.
-4. On the Bot's **Apps** page, give it the filesystem tools it needs. Prefer read tools; the mounted
-   directory is read-only, so file changes are not possible through this server.
+4. On the Bot's **Apps** page, give it the filesystem tools it needs, including write tools when
+   appropriate. The mounted directory is read-write, subject to the host directory's permissions.
 
 OpenBot keeps the key in its encrypted credential vault and applies the Bot's normal tool grants,
 policy checks and audit trail. To revoke access, remove the grant from the Bot or remove the server

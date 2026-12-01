@@ -18,7 +18,7 @@ Start with [How OpenBot works](how-openbot-works.md): what a Bot has, and where 
   - [Google Drive](plugins/google-drive.md)
   - [Notion](plugins/notion.md)
   - [MCP servers added by URL](plugins/mcp-by-url.md)
-  - [Host files through MCP](plugins/filesystem-mcp.md): read-only files served by the Docker stack.
+  - [Host files through MCP](plugins/filesystem-mcp.md): host files served by the Docker stack.
 - [Deployment](deployment.md): the container, what is in the image, minimum sizes, and the platform notes.
 - Kubernetes: the Helm chart published with each release, whose guide (`helm show readme`) covers what a cluster needs before it and the values that differ per cloud.
 - [Releasing](releasing.md): how a release is proposed, reviewed and published.
