@@ -671,3 +671,6 @@ Use `bash scripts/start.sh` for the whole stack and `bash scripts/stop.sh` to ta
 ## License
 
 The OpenBot application source is [MIT-licensed](./LICENSE) © CopilotKit. CopilotKit Intelligence is separately licensed. OpenBot for Business includes Intelligence for use with OpenBot. See [plans and pricing](https://open.bot/pricing).
+
+
+docker compose --env-file backend-images.env --env-file .env up -d
